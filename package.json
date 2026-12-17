@@ -1,0 +1,31 @@
+{
+  "name": "worktrail",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A personal dashboard for monitoring your own Jira tickets: what's done, what's in progress, what's on hold, and the history of everything ever assigned to you.",
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1 --port 3200",
+    "demo": "node scripts/demo.mjs",
+    "build": "next build",
+    "start": "next start --hostname 127.0.0.1 --port 3200",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "geist": "^1.9.2",
+    "next": "16.2.12",
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.2.12",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}

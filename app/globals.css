@@ -1,0 +1,216 @@
+@import "tailwindcss";
+
+/*
+ * Calm palette: warm paper, soft ink, one sage accent, a muted sand for gentle reminders. No alarm red.
+ * Every color is a token, so components use the same class names in light and dark.
+ * Theme: follows the system unless the person picks one (data-theme on <html>).
+ */
+:root {
+  --paper: #f5f3ee;
+  --card: rgb(253 252 249 / 0.78);
+  --card-solid: #fdfcf9;
+  --sunk: #ece9e2;
+  --line: rgb(47 53 50 / 0.09);
+  --ink: #262b28;
+  --soft: #59615c;
+  --faint: #8a908b;
+  --sage: #5b8a74;
+  --sage-ink: #3f6b57;
+  --sage-wash: #dfeae3;
+  --sand: #a9824b;
+  --sand-ink: #7d5f33;
+  --sand-wash: #f2e9d9;
+  --mist: #6f86a0;
+  --mist-wash: #e2e9f1;
+  --glow-a: rgb(143 186 164 / 0.35);
+  --glow-b: rgb(164 183 207 / 0.3);
+  --glow-c: rgb(222 196 152 / 0.25);
+  --shadow: 0 1px 2px rgb(38 43 40 / 0.04), 0 8px 24px -12px rgb(38 43 40 / 0.12);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #141716;
+    --card: rgb(31 35 33 / 0.72);
+    --card-solid: #1f2321;
+    --sunk: #262a28;
+    --line: rgb(228 230 225 / 0.08);
+    --ink: #e6e8e3;
+    --soft: #b3b9b3;
+    --faint: #858c87;
+    --sage: #86b39d;
+    --sage-ink: #a6cdb9;
+    --sage-wash: #22302a;
+    --sand: #cfae7c;
+    --sand-ink: #dec395;
+    --sand-wash: #332c21;
+    --mist: #9fb3c9;
+    --mist-wash: #232b33;
+    --glow-a: rgb(90 140 115 / 0.22);
+    --glow-b: rgb(90 110 140 / 0.2);
+    --glow-c: rgb(140 115 75 / 0.12);
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 12px 32px -16px rgb(0 0 0 / 0.5);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --paper: #141716;
+  --card: rgb(31 35 33 / 0.72);
+  --card-solid: #1f2321;
+  --sunk: #262a28;
+  --line: rgb(228 230 225 / 0.08);
+  --ink: #e6e8e3;
+  --soft: #b3b9b3;
+  --faint: #858c87;
+  --sage: #86b39d;
+  --sage-ink: #a6cdb9;
+  --sage-wash: #22302a;
+  --sand: #cfae7c;
+  --sand-ink: #dec395;
+  --sand-wash: #332c21;
+  --mist: #9fb3c9;
+  --mist-wash: #232b33;
+  --glow-a: rgb(90 140 115 / 0.22);
+  --glow-b: rgb(90 110 140 / 0.2);
+  --glow-c: rgb(140 115 75 / 0.12);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 12px 32px -16px rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-card: var(--card);
+  --color-card-solid: var(--card-solid);
+  --color-sunk: var(--sunk);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-faint: var(--faint);
+  --color-sage: var(--sage);
+  --color-sage-ink: var(--sage-ink);
+  --color-sage-wash: var(--sage-wash);
+  --color-sand: var(--sand);
+  --color-sand-ink: var(--sand-ink);
+  --color-sand-wash: var(--sand-wash);
+  --color-mist: var(--mist);
+  --color-mist-wash: var(--mist-wash);
+  --shadow-soft: var(--shadow);
+  --font-sans: var(--font-geist-sans), "Segoe UI", system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  line-height: 1.55;
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+/* A slow, very soft "aurora" behind everything. Cards are frosted on top of it. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -20vmax;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(40vmax 30vmax at 15% 10%, var(--glow-a), transparent 70%),
+    radial-gradient(35vmax 28vmax at 85% 20%, var(--glow-b), transparent 70%),
+    radial-gradient(40vmax 30vmax at 60% 95%, var(--glow-c), transparent 70%);
+  filter: blur(20px);
+  animation: drift 40s ease-in-out infinite alternate;
+}
+
+@keyframes drift {
+  to {
+    transform: translate3d(2vmax, -2vmax, 0) scale(1.05);
+  }
+}
+
+::selection {
+  background: var(--sage-wash);
+}
+
+:focus-visible {
+  outline: 2px solid var(--sage);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.settle {
+  animation: settle 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton {
+  border-radius: 12px;
+  background: linear-gradient(90deg, var(--sunk) 0%, var(--card-solid) 50%, var(--sunk) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.sheet-in {
+  animation: sheet-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.fade-in {
+  animation: fade-in 0.25s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body::before {
+    display: none;
+  }
+  body {
+    background: #fff;
+    color: #000;
+  }
+}
