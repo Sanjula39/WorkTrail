@@ -1,24 +1,35 @@
 import { parseJiraDomains } from "./sites.ts";
 
 /**
- * How WorkTrail gets into Jira, decided from .env.local:
+ * How WorkTrail gets into Jira, decided from .env.local (or the host's environment variables):
  * - "demo":     WORKTRAIL_DEMO=1, made-up sample tickets, no Jira at all
- * - "oauth":    Sign in with Atlassian; everyone sees only their own tickets
- * - "personal": one person's API token from .env.local (for running on your own PC)
+ * - "signin":   everyone signs in and sees only their own tickets, with either
+ *               "Sign in with Atlassian" (needs an Atlassian OAuth app) or their own Jira API token
+ * - "personal": one person's API token from .env.local, no sign-in page (only on your own PC)
  * - "setup":    nothing configured yet
  */
-export type Mode = "demo" | "oauth" | "personal" | "setup";
+export type Mode = "demo" | "signin" | "personal" | "setup";
+
+/** WORKTRAIL_SECRET signs sessions and encrypts saved tokens; every sign-in method needs it. */
+export const secretReady = () => (process.env.WORKTRAIL_SECRET?.trim().length ?? 0) >= 32;
+
+/** "Sign in with Atlassian": an Atlassian OAuth 2.0 (3LO) app is configured. */
+export function oauthEnabled(): boolean {
+  return Boolean(secretReady() && process.env.ATLASSIAN_CLIENT_ID?.trim() && process.env.ATLASSIAN_CLIENT_SECRET?.trim());
+}
+
+/**
+ * "Sign in with API token": on whenever WORKTRAIL_SECRET and JIRA_DOMAIN are set,
+ * unless switched off with WORKTRAIL_TOKEN_SIGNIN=0.
+ */
+export function tokenSignInEnabled(): boolean {
+  return secretReady() && jiraDomains().length > 0 && process.env.WORKTRAIL_TOKEN_SIGNIN?.trim() !== "0";
+}
 
 export function mode(): Mode {
   if (process.env.WORKTRAIL_DEMO === "1") return "demo";
-  if (
-    process.env.ATLASSIAN_CLIENT_ID?.trim() &&
-    process.env.ATLASSIAN_CLIENT_SECRET?.trim() &&
-    (process.env.WORKTRAIL_SECRET?.trim().length ?? 0) >= 32
-  ) {
-    return "oauth";
-  }
-  // The token mode has no sign-in page, so it is never allowed on a hosted site like Vercel:
+  if (oauthEnabled() || tokenSignInEnabled()) return "signin";
+  // The personal mode has no sign-in page, so it is never allowed on a hosted site like Vercel:
   // anyone who found the address would see that person's tickets.
   if (!onVercel() && jiraDomain() && process.env.JIRA_EMAIL?.trim() && process.env.JIRA_API_TOKEN?.trim()) return "personal";
   return "setup";

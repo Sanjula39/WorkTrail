@@ -24,7 +24,7 @@ export interface JiraAccess {
 
 /** The signed-in person (sign-in mode only). */
 export async function currentUser(): Promise<StoredUser | null> {
-  if (mode() !== "oauth") return null;
+  if (mode() !== "signin") return null;
   const claims = verifySessionToken((await cookies()).get(SESSION_COOKIE)?.value);
   if (!claims) return null;
   const user = await getUser(claims.accountId);
@@ -35,11 +35,13 @@ const refreshing = new Map<string, Promise<string | null>>();
 
 /** A valid access token, refreshing it (once per person at a time) when close to expiry. */
 async function accessToken(user: StoredUser): Promise<string | null> {
-  if (user.atlassian.expiresAt - Date.now() > 60_000) return unseal(user.atlassian.accessToken);
+  const atlassian = user.atlassian;
+  if (!atlassian) return null;
+  if (atlassian.expiresAt - Date.now() > 60_000) return unseal(atlassian.accessToken);
   const pending = refreshing.get(user.accountId);
   if (pending) return pending;
   const job = (async () => {
-    const refresh = user.atlassian.refreshToken ? unseal(user.atlassian.refreshToken) : null;
+    const refresh = atlassian.refreshToken ? unseal(atlassian.refreshToken) : null;
     if (!refresh) return null;
     try {
       const tokens = await refreshTokens(refresh);
@@ -47,7 +49,7 @@ async function accessToken(user: StoredUser): Promise<string | null> {
         ...u,
         atlassian: {
           accessToken: seal(tokens.accessToken),
-          refreshToken: tokens.refreshToken ? seal(tokens.refreshToken) : u.atlassian.refreshToken,
+          refreshToken: tokens.refreshToken ? seal(tokens.refreshToken) : (u.atlassian?.refreshToken ?? null),
           expiresAt: tokens.expiresAt,
         },
       }));
@@ -63,11 +65,8 @@ async function accessToken(user: StoredUser): Promise<string | null> {
 
 const JSON_HEADERS = { Accept: "application/json", "Content-Type": "application/json" };
 
-function personalAccess(): JiraAccess | null {
-  const host = jiraDomain();
-  const email = process.env.JIRA_EMAIL?.trim();
-  const token = process.env.JIRA_API_TOKEN?.trim();
-  if (!host || !email || !token) return null;
+/** Jira REST access with an Atlassian email and API token (Basic auth on the site's own address). */
+export function tokenAccess(host: string, email: string, token: string): JiraAccess {
   return {
     host,
     api: `https://${host}/rest/api/3`,
@@ -75,12 +74,25 @@ function personalAccess(): JiraAccess | null {
   };
 }
 
+function personalAccess(): JiraAccess | null {
+  const host = jiraDomain();
+  const email = process.env.JIRA_EMAIL?.trim();
+  const token = process.env.JIRA_API_TOKEN?.trim();
+  if (!host || !email || !token) return null;
+  return tokenAccess(host, email, token);
+}
+
 export async function getJiraAccess(): Promise<JiraAccess | null> {
   const m = mode();
   if (m === "personal") return personalAccess();
-  if (m !== "oauth") return null;
+  if (m !== "signin") return null;
   const user = await currentUser();
   if (!user) return null;
+  if (user.method === "token") {
+    const email = user.apiToken ? unseal(user.apiToken.email) : null;
+    const token = user.apiToken ? unseal(user.apiToken.token) : null;
+    return email && token ? tokenAccess(new URL(user.site.url).host, email, token) : null;
+  }
   const token = await accessToken(user);
   if (!token) return null;
   return {
@@ -105,7 +117,7 @@ export async function currentViewer(): Promise<Viewer | null> {
       site: { name: "Sample Jira", url: "https://example.atlassian.net" },
     };
   }
-  if (m === "oauth") {
+  if (m === "signin") {
     const user = await currentUser();
     return (
       user && {

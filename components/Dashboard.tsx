@@ -220,7 +220,7 @@ export default function Dashboard() {
               Settings
             </button>
             <ThemeToggle />
-            {data?.mode === "oauth" && (
+            {data?.mode === "signin" && (
               <form action="/api/auth/logout" method="post">
                 <button className={quietButton}>Sign out</button>
               </form>

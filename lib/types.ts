@@ -63,7 +63,7 @@ export interface WorkSettings {
 
 export interface WorkResponse {
   viewer: { name: string; avatarUrl: string | null; site: { name: string; url: string } };
-  mode: "demo" | "oauth" | "personal";
+  mode: "demo" | "signin" | "personal";
   settings: WorkSettings;
   tickets: Ticket[];
   gone: GoneTicket[];

@@ -11,9 +11,10 @@ export default function Home() {
         <h1 className="text-2xl font-light">WorkTrail isn&apos;t set up yet</h1>
         {onVercel() ? (
           <p className="mt-3 text-soft">
-            In the Vercel project, add <code>ATLASSIAN_CLIENT_ID</code>, <code>ATLASSIAN_CLIENT_SECRET</code>,{" "}
-            <code>WORKTRAIL_SECRET</code> and <code>JIRA_DOMAIN</code> under Settings → Environment Variables, then redeploy.
-            The personal API token option isn&apos;t available on a hosted site because it has no sign-in. README.md has the steps.
+            In the Vercel project, under Settings → Environment Variables, add <code>WORKTRAIL_SECRET</code> (32 or more
+            random characters) and <code>JIRA_DOMAIN</code> (your Jira address), then redeploy. People can then sign in
+            with their own Jira API token. To also offer &quot;Sign in with Atlassian&quot;, add{" "}
+            <code>ATLASSIAN_CLIENT_ID</code> and <code>ATLASSIAN_CLIENT_SECRET</code>. README.md has the steps.
           </p>
         ) : (
           <p className="mt-3 text-soft">

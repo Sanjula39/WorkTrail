@@ -56,7 +56,7 @@ export async function proxy(request: NextRequest) {
   if (!sameOriginWrite(request)) {
     return NextResponse.json({ error: "Requests from other websites aren't allowed." }, { status: 403 });
   }
-  if (mode() !== "oauth") return NextResponse.next();
+  if (mode() !== "signin") return NextResponse.next();
 
   const { pathname, search } = request.nextUrl;
   const cookie = request.cookies.get(SESSION_COOKIE)?.value;

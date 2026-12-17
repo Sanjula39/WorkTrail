@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { jiraDomains, mode } from "@/lib/mode";
+import { jiraDomains, oauthEnabled } from "@/lib/mode";
 import { pickAllowedSite } from "@/lib/sites";
 import { JIRA_SCOPES, exchangeCode, getAccessibleSites, getMe, redirectUri, type AtlassianSite } from "@/lib/oauth";
 import { SAFE_NEXT_RE, SESSION_COOKIE, SESSION_DAYS, appUrl, createSessionToken, secureCookies } from "@/lib/session";
@@ -30,7 +30,7 @@ function sameState(a: string | null | undefined, b: string | null | undefined) {
 
 /** Atlassian sends the person back here with a one-time code. */
 export async function GET(request: NextRequest) {
-  if (mode() !== "oauth") return NextResponse.redirect(appUrl(request, "/"));
+  if (!oauthEnabled()) return NextResponse.redirect(appUrl(request, "/"));
 
   const params = request.nextUrl.searchParams;
   if (params.get("error")) return backToLogin(request, "denied");
@@ -61,6 +61,7 @@ export async function GET(request: NextRequest) {
       email: me.email ?? null,
       avatarUrl: me.picture ?? null,
       site: { cloudId: site.id, url: site.url, name: site.name },
+      method: "oauth",
       atlassian: {
         accessToken: seal(tokens.accessToken),
         refreshToken: tokens.refreshToken ? seal(tokens.refreshToken) : null,

@@ -17,8 +17,14 @@ export interface StoredUser {
   name: string;
   email: string | null;
   avatarUrl: string | null;
+  /** cloudId is empty for API-token sign-ins, which call the site's own address instead */
   site: { cloudId: string; url: string; name: string };
-  atlassian: { accessToken: Sealed; refreshToken: Sealed | null; expiresAt: number };
+  /** How they signed in: "Sign in with Atlassian" (default for older records) or their own API token */
+  method?: "oauth" | "token";
+  /** Sign in with Atlassian: OAuth tokens */
+  atlassian?: { accessToken: Sealed; refreshToken: Sealed | null; expiresAt: number };
+  /** Sign in with API token: their Atlassian email and API token. Removed again when they sign out. */
+  apiToken?: { email: Sealed; token: Sealed };
   /** Bumped on sign-out; sessions signed with an older version stop working. */
   sessionVersion: number;
   createdAt: string;
