@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { jiraDomain, mode } from "@/lib/mode";
+import { jiraDomains, mode } from "@/lib/mode";
+import { pickAllowedSite } from "@/lib/sites";
 import { JIRA_SCOPES, exchangeCode, getAccessibleSites, getMe, redirectUri, type AtlassianSite } from "@/lib/oauth";
 import { SAFE_NEXT_RE, SESSION_COOKIE, SESSION_DAYS, appUrl, createSessionToken, secureCookies } from "@/lib/session";
 import { getUser, saveUser, seal } from "@/lib/store";
@@ -27,19 +28,6 @@ function sameState(a: string | null | undefined, b: string | null | undefined) {
   return timingSafeEqual(Buffer.from(a), Buffer.from(b));
 }
 
-/** Only the company's Jira site (JIRA_DOMAIN) is accepted. */
-function pickSite(sites: AtlassianSite[], wanted: string): AtlassianSite | null {
-  return (
-    sites.find((s) => {
-      try {
-        return new URL(s.url).host.toLowerCase() === wanted;
-      } catch {
-        return false;
-      }
-    }) ?? null
-  );
-}
-
 /** Atlassian sends the person back here with a one-time code. */
 export async function GET(request: NextRequest) {
   if (mode() !== "oauth") return NextResponse.redirect(appUrl(request, "/"));
@@ -50,16 +38,17 @@ export async function GET(request: NextRequest) {
   const code = params.get("code");
   if (!code) return backToLogin(request, "code");
 
-  const wantedSite = jiraDomain();
-  if (!wantedSite) {
-    console.error("[auth] JIRA_DOMAIN must be set to choose which Jira site may sign in.");
+  // Only the Jira sites listed in JIRA_DOMAIN may sign in, so accounts from other organisations can't get in.
+  const allowedSites = jiraDomains();
+  if (!allowedSites.length) {
+    console.error("[auth] JIRA_DOMAIN must list the Jira site(s) that may sign in.");
     return backToLogin(request, "config");
   }
 
   try {
     const tokens = await exchangeCode(code, redirectUri(appUrl(request, "/").origin));
     const [sites, me] = await Promise.all([getAccessibleSites(tokens.accessToken), getMe(tokens.accessToken)]);
-    const site = pickSite(sites, wantedSite);
+    const site: AtlassianSite | null = pickAllowedSite(sites, allowedSites);
     if (!site) return backToLogin(request, "site");
     if (!JIRA_SCOPES.every((s) => site.scopes.includes(s))) return backToLogin(request, "scopes");
 

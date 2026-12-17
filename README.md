@@ -35,6 +35,11 @@ Open http://127.0.0.1:3200. No Jira needed.
 6. Copy `.env.example` to `.env.local` and fill in `ATLASSIAN_CLIENT_ID`, `ATLASSIAN_CLIENT_SECRET`,
    `WORKTRAIL_SECRET` (32+ random characters) and `JIRA_DOMAIN`.
 
+   People from **more than one company** can share one WorkTrail: list every Jira site, separated by commas,
+   for example `JIRA_DOMAIN=your-company.atlassian.net, friends-company.atlassian.net`. Each person signs in
+   with their own account and only ever sees their own tickets. For people outside your own account to sign in,
+   turn on **Distribution → Sharing** for the Atlassian app, and check their company allows outside apps.
+
    ```powershell
    node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
    ```
@@ -61,7 +66,7 @@ personal API token mode has no sign-in page, so WorkTrail switches it off on a h
    and connect it to the project. Vercel adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` for you.
 3. In **Settings → Environment Variables** add, for Production:
    `ATLASSIAN_CLIENT_ID`, `ATLASSIAN_CLIENT_SECRET`, `WORKTRAIL_SECRET` (32+ random characters, a new one
-   is fine) and `JIRA_DOMAIN`.
+   is fine) and `JIRA_DOMAIN` (one Jira site, or several separated by commas).
 4. In the Atlassian developer console, under **Authorization → OAuth 2.0 (3LO)**, add a second callback URL:
    `https://<your-project>.vercel.app/api/auth/callback` (keep the 127.0.0.1 one for your PC).
 5. **Deployments → Redeploy**, then open `https://<your-project>.vercel.app` and sign in.

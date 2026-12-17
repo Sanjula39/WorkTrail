@@ -11,7 +11,7 @@ const ERRORS: Record<string, string> = {
   denied: "Sign-in was cancelled on the Atlassian page.",
   state: "That sign-in link expired or was opened in another browser. Try again.",
   code: "Atlassian didn't send a sign-in code. Try again.",
-  site: "Your Atlassian account doesn't have access to this company's Jira site.",
+  site: "Your Atlassian account isn't on one of the Jira sites WorkTrail is set up for. Ask the person who runs it to add your company's Jira address.",
   config: "WorkTrail isn't fully set up yet: JIRA_DOMAIN is missing.",
   scopes: "WorkTrail needs permission to read your Jira work. Accept all the permissions on the Atlassian page.",
   failed: "Sign-in didn't complete. Try again.",

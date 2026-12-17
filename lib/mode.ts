@@ -1,3 +1,5 @@
+import { parseJiraDomains } from "./sites.ts";
+
 /**
  * How WorkTrail gets into Jira, decided from .env.local:
  * - "demo":     WORKTRAIL_DEMO=1, made-up sample tickets, no Jira at all
@@ -31,11 +33,14 @@ export function vercelHosts(): string[] {
     .filter((h): h is string => Boolean(h));
 }
 
-/** "your-team.atlassian.net" from JIRA_DOMAIN, however it was written. */
+/** Every Jira site allowed to sign in, from JIRA_DOMAIN ("a.atlassian.net, b.atlassian.net"). */
+export function jiraDomains(): string[] {
+  return parseJiraDomains(process.env.JIRA_DOMAIN);
+}
+
+/** The first site in JIRA_DOMAIN: the one the personal API token mode reads from. */
 export function jiraDomain(): string | null {
-  return (
-    process.env.JIRA_DOMAIN?.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase() || null
-  );
+  return jiraDomains()[0] ?? null;
 }
 
 /**
