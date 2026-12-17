@@ -64,9 +64,9 @@ export async function GET(request: NextRequest) {
     if (!JIRA_SCOPES.every((s) => site.scopes.includes(s))) return backToLogin(request, "scopes");
 
     const now = new Date().toISOString();
-    const existing = getUser(me.account_id);
+    const existing = await getUser(me.account_id);
     const sessionVersion = existing?.sessionVersion ?? 0;
-    saveUser({
+    await saveUser({
       accountId: me.account_id,
       name: me.name,
       email: me.email ?? null,

@@ -27,7 +27,7 @@ export async function currentUser(): Promise<StoredUser | null> {
   if (mode() !== "oauth") return null;
   const claims = verifySessionToken((await cookies()).get(SESSION_COOKIE)?.value);
   if (!claims) return null;
-  const user = getUser(claims.accountId);
+  const user = await getUser(claims.accountId);
   return user && (user.sessionVersion ?? 0) === claims.version ? user : null;
 }
 
@@ -43,7 +43,7 @@ async function accessToken(user: StoredUser): Promise<string | null> {
     if (!refresh) return null;
     try {
       const tokens = await refreshTokens(refresh);
-      updateUser(user.accountId, (u) => ({
+      await updateUser(user.accountId, (u) => ({
         ...u,
         atlassian: {
           accessToken: seal(tokens.accessToken),

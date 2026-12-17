@@ -15,7 +15,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ key
   if (!KEY_RE.test(key)) return NextResponse.json({ error: "That isn't a ticket key." }, { status: 400 });
   const viewer = await currentViewer();
   if (!viewer) return NextResponse.json({ error: "Sign in first.", code: "signed-out" }, { status: 401 });
-  const settings = getSettings(viewer.owner);
+  const settings = await getSettings(viewer.owner);
 
   if (mode() === "demo") {
     const timeline = demoTimeline(key, settings);

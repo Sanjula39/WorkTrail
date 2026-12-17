@@ -1,16 +1,14 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
+import { dataDir, kv } from "./kv.ts";
 
 /**
- * Everything WorkTrail keeps, in WORKTRAIL_DATA_DIR (default ./data, git-ignored):
- * - users.json: who has signed in, with their Atlassian tokens encrypted (AES-256-GCM, WORKTRAIL_SECRET)
- * - people/<hash>.json: each person's settings and ticket history, named by a hash of their account
+ * Everything WorkTrail keeps, through lib/kv.ts (files on your PC, Upstash Redis on Vercel):
+ * - users:<hash>: someone who signed in, with their Atlassian tokens encrypted (AES-256-GCM, WORKTRAIL_SECRET)
+ * - people:<hash>: each person's settings and ticket history
+ * Keys use a hash of the account, never the account id itself.
  */
-
-const DATA_DIR = process.env.WORKTRAIL_DATA_DIR?.trim() || path.join(process.cwd(), "data");
-const USERS_FILE = path.join(DATA_DIR, "users.json");
-const PEOPLE_DIR = path.join(DATA_DIR, "people");
 
 type Sealed = string;
 
@@ -25,21 +23,6 @@ export interface StoredUser {
   sessionVersion: number;
   createdAt: string;
   lastSignIn: string;
-}
-
-function writeJson(file: string, value: unknown) {
-  mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(value, null, 2), { encoding: "utf8", mode: 0o600 });
-  renameSync(tmp, file);
-}
-
-function readJson<T>(file: string, fallback: T): T {
-  try {
-    return JSON.parse(readFileSync(file, "utf8")) as T;
-  } catch {
-    return fallback;
-  }
 }
 
 function secretKey(): Buffer {
@@ -66,24 +49,34 @@ export function unseal(sealed: Sealed): string | null {
   }
 }
 
-const readUsers = () => readJson<Record<string, StoredUser>>(USERS_FILE, {});
+const hashOf = (value: string) => createHash("sha256").update(value).digest("hex").slice(0, 32);
+const userKey = (accountId: string) => `users:${hashOf(accountId)}`;
 
-export function getUser(accountId: string): StoredUser | null {
-  return readUsers()[accountId] ?? null;
+/** Sign-ins saved by earlier versions of WorkTrail in data/users.json (file storage only). */
+function legacyUser(accountId: string): StoredUser | null {
+  if (kv().kind !== "file") return null;
+  try {
+    const all = JSON.parse(readFileSync(path.join(dataDir(), "users.json"), "utf8")) as Record<string, StoredUser>;
+    return all[accountId] ?? null;
+  } catch {
+    return null;
+  }
 }
 
-export function saveUser(user: StoredUser) {
-  const users = readUsers();
-  users[user.accountId] = user;
-  writeJson(USERS_FILE, users);
+export async function getUser(accountId: string): Promise<StoredUser | null> {
+  return (await kv().get<StoredUser>(userKey(accountId))) ?? legacyUser(accountId);
 }
 
-export function updateUser(accountId: string, change: (user: StoredUser) => StoredUser): StoredUser | null {
-  const users = readUsers();
-  if (!users[accountId]) return null;
-  users[accountId] = change(users[accountId]);
-  writeJson(USERS_FILE, users);
-  return users[accountId];
+export async function saveUser(user: StoredUser): Promise<void> {
+  await kv().set(userKey(user.accountId), user);
+}
+
+export async function updateUser(accountId: string, change: (user: StoredUser) => StoredUser): Promise<StoredUser | null> {
+  const current = await getUser(accountId);
+  if (!current) return null;
+  const next = change(current);
+  await saveUser(next);
+  return next;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -126,12 +119,10 @@ interface PersonDoc {
   tickets: Record<string, RememberedTicket>;
 }
 
-function personFile(owner: string): string {
-  return path.join(PEOPLE_DIR, `${createHash("sha256").update(owner).digest("hex").slice(0, 32)}.json`);
-}
+const personKey = (owner: string) => `people:${hashOf(owner)}`;
 
-function readPerson(owner: string): PersonDoc {
-  const doc = readJson<Partial<PersonDoc>>(personFile(owner), {});
+async function readPerson(owner: string): Promise<PersonDoc> {
+  const doc = (await kv().get<Partial<PersonDoc>>(personKey(owner))) ?? {};
   return { settings: cleanSettings(doc.settings ?? {}), tickets: doc.tickets ?? {} };
 }
 
@@ -150,27 +141,28 @@ export function cleanSettings(input: Partial<Record<keyof Settings, unknown>>): 
   };
 }
 
-export function getSettings(owner: string): Settings {
-  return readPerson(owner).settings;
+export async function getSettings(owner: string): Promise<Settings> {
+  return (await readPerson(owner)).settings;
 }
 
-export function saveSettings(owner: string, settings: Settings) {
-  const doc = readPerson(owner);
-  writeJson(personFile(owner), { ...doc, settings });
+export async function saveSettings(owner: string, settings: Settings): Promise<void> {
+  const doc = await readPerson(owner);
+  await kv().set(personKey(owner), { ...doc, settings });
 }
 
-const MAX_REMEMBERED = 5000;
+/** Kept well under Redis's per-value size limits. */
+const MAX_REMEMBERED = 2000;
 
 /**
  * Adds what Jira returned now to the remembered history and returns the whole history.
  * `mine` holds the keys currently assigned to this person.
  */
-export function rememberTickets(
+export async function rememberTickets(
   owner: string,
   seen: Array<{ key: string; summary: string; url: string; status: string; updated: string; mine: boolean }>,
   now = new Date().toISOString(),
-): Record<string, RememberedTicket> {
-  const doc = readPerson(owner);
+): Promise<Record<string, RememberedTicket>> {
+  const doc = await readPerson(owner);
   for (const t of seen) {
     const old = doc.tickets[t.key];
     doc.tickets[t.key] = {
@@ -189,6 +181,6 @@ export function rememberTickets(
     entries.sort((a, b) => b.lastSeen.localeCompare(a.lastSeen));
     doc.tickets = Object.fromEntries(entries.slice(0, MAX_REMEMBERED).map((t) => [t.key, t]));
   }
-  writeJson(personFile(owner), doc);
+  await kv().set(personKey(owner), doc);
   return doc.tickets;
 }

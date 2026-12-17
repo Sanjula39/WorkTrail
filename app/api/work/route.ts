@@ -14,7 +14,7 @@ export async function GET() {
   if (m === "setup") return NextResponse.json({ error: "WorkTrail isn't set up yet. See README.md." }, { status: 503 });
   const viewer = await currentViewer();
   if (!viewer) return NextResponse.json({ error: "Sign in first.", code: "signed-out" }, { status: 401 });
-  const settings = getSettings(viewer.owner);
+  const settings = await getSettings(viewer.owner);
   const who = { name: viewer.name, avatarUrl: viewer.avatarUrl, site: viewer.site };
 
   if (m === "demo") {
@@ -27,7 +27,7 @@ export async function GET() {
   if (!jira) return NextResponse.json({ error: "Your Jira sign-in expired. Sign in again.", code: "signed-out" }, { status: 401 });
   try {
     const { tickets, truncated } = await searchMyTickets(jira, viewer, settings);
-    const remembered = rememberTickets(
+    const remembered = await rememberTickets(
       viewer.owner,
       tickets.map((t) => ({ key: t.key, summary: t.summary, url: t.url, status: t.status, updated: t.updated, mine: t.mine })),
     );

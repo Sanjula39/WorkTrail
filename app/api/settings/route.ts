@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 export async function GET() {
   const viewer = await currentViewer();
   if (!viewer) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
-  return NextResponse.json(getSettings(viewer.owner));
+  return NextResponse.json(await getSettings(viewer.owner));
 }
 
 export async function PUT(request: Request) {
@@ -20,7 +20,7 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "Expected JSON." }, { status: 400 });
   }
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Expected an object." }, { status: 400 });
-  const settings = cleanSettings({ ...getSettings(viewer.owner), ...(body as object) });
-  saveSettings(viewer.owner, settings);
+  const settings = cleanSettings({ ...(await getSettings(viewer.owner)), ...(body as object) });
+  await saveSettings(viewer.owner, settings);
   return NextResponse.json(settings);
 }

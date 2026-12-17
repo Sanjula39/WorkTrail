@@ -1,6 +1,6 @@
 import { isIP } from "node:net";
 import { NextResponse, type NextRequest } from "next/server";
-import { baseUrl, mode } from "@/lib/mode";
+import { baseUrl, mode, vercelHosts } from "@/lib/mode";
 import { SESSION_COOKIE, appUrl, verifySessionToken } from "@/lib/session";
 import { getUser } from "@/lib/store";
 
@@ -18,7 +18,7 @@ function hostAllowed(hostHeader: string | null): boolean {
   if (host === "localhost" || host.endsWith(".localhost") || isIP(host)) return true;
   const extra = (process.env.WORKTRAIL_ALLOWED_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase());
   const base = baseUrl()?.hostname.toLowerCase();
-  return host === base || extra.includes(host);
+  return host === base || extra.includes(host) || vercelHosts().includes(host);
 }
 
 function sameOriginWrite(request: NextRequest): boolean {
@@ -36,14 +36,20 @@ function sameOriginWrite(request: NextRequest): boolean {
   return !site || site === "same-origin" || site === "none";
 }
 
-function liveSession(token: string | undefined): boolean {
+async function liveSession(token: string | undefined): Promise<boolean> {
   const claims = verifySessionToken(token);
   if (!claims) return false;
-  const user = getUser(claims.accountId);
-  return Boolean(user && (user.sessionVersion ?? 0) === claims.version);
+  try {
+    const user = await getUser(claims.accountId);
+    return Boolean(user && (user.sessionVersion ?? 0) === claims.version);
+  } catch (err) {
+    // Storage unreachable or not set up: treat as signed out; the login page explains what's missing.
+    console.error("[proxy] Couldn't check the session:", err);
+    return false;
+  }
 }
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   if (!hostAllowed(request.headers.get("host"))) {
     return new NextResponse("This address isn't allowed. Add it to WORKTRAIL_ALLOWED_HOSTS in .env.local.", { status: 421 });
   }
@@ -54,7 +60,7 @@ export function proxy(request: NextRequest) {
 
   const { pathname, search } = request.nextUrl;
   const cookie = request.cookies.get(SESSION_COOKIE)?.value;
-  const signedIn = liveSession(cookie);
+  const signedIn = await liveSession(cookie);
   const clearStale = (res: NextResponse) => {
     if (cookie && !signedIn) res.cookies.delete(SESSION_COOKIE);
     return res;

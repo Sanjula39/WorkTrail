@@ -16,8 +16,19 @@ export function mode(): Mode {
   ) {
     return "oauth";
   }
-  if (jiraDomain() && process.env.JIRA_EMAIL?.trim() && process.env.JIRA_API_TOKEN?.trim()) return "personal";
+  // The token mode has no sign-in page, so it is never allowed on a hosted site like Vercel:
+  // anyone who found the address would see that person's tickets.
+  if (!onVercel() && jiraDomain() && process.env.JIRA_EMAIL?.trim() && process.env.JIRA_API_TOKEN?.trim()) return "personal";
   return "setup";
+}
+
+export const onVercel = () => Boolean(process.env.VERCEL);
+
+/** The addresses Vercel serves this deployment on (production, this deployment, and its branch). */
+export function vercelHosts(): string[] {
+  return [process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL]
+    .map((h) => h?.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, ""))
+    .filter((h): h is string => Boolean(h));
 }
 
 /** "your-team.atlassian.net" from JIRA_DOMAIN, however it was written. */
@@ -27,8 +38,17 @@ export function jiraDomain(): string | null {
   );
 }
 
+/**
+ * WorkTrail's one public address, used for the Atlassian callback and redirects.
+ * WORKTRAIL_BASE_URL if set; on Vercel's production deployment, its production domain; otherwise
+ * null, and the address the browser opened is used.
+ */
 export function baseUrl(): URL | null {
-  const base = process.env.WORKTRAIL_BASE_URL?.trim();
+  const production =
+    process.env.VERCEL_ENV === "production" && process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`
+      : "";
+  const base = process.env.WORKTRAIL_BASE_URL?.trim() || production;
   if (!base) return null;
   try {
     return new URL(base);

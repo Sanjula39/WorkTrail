@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { mode } from "@/lib/mode";
+import { redisConfig } from "@/lib/kv";
+import { mode, onVercel } from "@/lib/mode";
 
 export const metadata: Metadata = { title: "Sign in" };
 /** Decided per request: the mode comes from .env.local and must not be fixed at build time. */
@@ -11,7 +12,7 @@ const ERRORS: Record<string, string> = {
   state: "That sign-in link expired or was opened in another browser. Try again.",
   code: "Atlassian didn't send a sign-in code. Try again.",
   site: "Your Atlassian account doesn't have access to this company's Jira site.",
-  config: "WorkTrail isn't fully set up yet: JIRA_DOMAIN is missing in .env.local.",
+  config: "WorkTrail isn't fully set up yet: JIRA_DOMAIN is missing.",
   scopes: "WorkTrail needs permission to read your Jira work. Accept all the permissions on the Atlassian page.",
   failed: "Sign-in didn't complete. Try again.",
 };
@@ -20,6 +21,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (mode() !== "oauth") redirect("/");
   const { error, next } = await searchParams;
   const href = next ? `/api/auth/login?next=${encodeURIComponent(next)}` : "/api/auth/login";
+  const storageMissing = onVercel() && !redisConfig();
+  const shown = storageMissing
+    ? "WorkTrail can't save sign-ins yet. In the Vercel project, open Storage, connect Upstash Redis, then redeploy."
+    : error
+      ? (ERRORS[error] ?? ERRORS.failed)
+      : null;
 
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-16">
@@ -29,9 +36,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <h1 className="mt-4 text-xl font-light text-ink">WorkTrail</h1>
         <p className="mt-1 text-sm text-faint">Everything you&apos;ve been assigned, in one place.</p>
 
-        {error && (
+        {shown && (
           <p role="alert" className="mt-5 rounded-xl bg-sand-wash px-4 py-3 text-left text-sm text-sand-ink">
-            {ERRORS[error] ?? ERRORS.failed}
+            {shown}
           </p>
         )}
 
