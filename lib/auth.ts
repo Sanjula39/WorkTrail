@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { jiraApiBase, refreshTokens } from "./oauth";
-import { jiraDomain, mode } from "./mode";
+import { jiraDomain, jiraDomains, mode } from "./mode";
+import { siteStillAllowed } from "./sites.ts";
 import { SESSION_COOKIE, verifySessionToken } from "./session";
 import { getUser, seal, unseal, updateUser, type StoredUser } from "./store";
 
@@ -28,7 +29,9 @@ export async function currentUser(): Promise<StoredUser | null> {
   const claims = verifySessionToken((await cookies()).get(SESSION_COOKIE)?.value);
   if (!claims) return null;
   const user = await getUser(claims.accountId);
-  return user && (user.sessionVersion ?? 0) === claims.version ? user : null;
+  if (!user || (user.sessionVersion ?? 0) !== claims.version) return null;
+  // A site taken out of JIRA_DOMAIN ends the sessions already open for it.
+  return siteStillAllowed(user.site.url, jiraDomains()) ? user : null;
 }
 
 const refreshing = new Map<string, Promise<string | null>>();

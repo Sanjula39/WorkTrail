@@ -20,6 +20,18 @@ export function parseJiraDomains(value: string | undefined): string[] {
 }
 
 /**
+ * Whether a saved sign-in's site ("https://x.atlassian.net") is still on the allowed list.
+ * Checked on every visit, so taking a site out of JIRA_DOMAIN also ends sessions already open for it.
+ */
+export function siteStillAllowed(siteUrl: string, allowed: string[]): boolean {
+  try {
+    return allowed.includes(new URL(siteUrl).host.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The first of the person's Atlassian sites that is on the allowed list, in the list's order,
  * or null when none is. Someone with access to several allowed sites lands on the first one listed.
  */

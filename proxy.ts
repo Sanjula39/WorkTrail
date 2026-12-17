@@ -1,6 +1,7 @@
 import { isIP } from "node:net";
 import { NextResponse, type NextRequest } from "next/server";
-import { baseUrl, mode, vercelHosts } from "@/lib/mode";
+import { baseUrl, jiraDomains, mode, vercelHosts } from "@/lib/mode";
+import { siteStillAllowed } from "@/lib/sites";
 import { SESSION_COOKIE, appUrl, verifySessionToken } from "@/lib/session";
 import { getUser } from "@/lib/store";
 
@@ -41,7 +42,8 @@ async function liveSession(token: string | undefined): Promise<boolean> {
   if (!claims) return false;
   try {
     const user = await getUser(claims.accountId);
-    return Boolean(user && (user.sessionVersion ?? 0) === claims.version);
+    // Ended by signing out, or their Jira site was taken out of JIRA_DOMAIN.
+    return Boolean(user && (user.sessionVersion ?? 0) === claims.version && siteStillAllowed(user.site.url, jiraDomains()));
   } catch (err) {
     // Storage unreachable or not set up: treat as signed out; the login page explains what's missing.
     console.error("[proxy] Couldn't check the session:", err);

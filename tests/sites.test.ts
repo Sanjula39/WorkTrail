@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseJiraDomains, pickAllowedSite } from "../lib/sites.ts";
+import { parseJiraDomains, pickAllowedSite, siteStillAllowed } from "../lib/sites.ts";
+
+test("a saved sign-in stops working once its site is taken off the list", () => {
+  assert.equal(siteStillAllowed("https://mine.atlassian.net", ["mine.atlassian.net", "her.atlassian.net"]), true);
+  assert.equal(siteStillAllowed("https://Mine.Atlassian.net/", ["her.atlassian.net"]), false);
+  assert.equal(siteStillAllowed("https://her.atlassian.net", ["her.atlassian.net"]), true);
+  assert.equal(siteStillAllowed("not a url", ["her.atlassian.net"]), false);
+  assert.equal(siteStillAllowed("https://her.atlassian.net", []), false);
+});
 
 test("JIRA_DOMAIN accepts one site or a list, written loosely", () => {
   assert.deepEqual(parseJiraDomains("mine.atlassian.net"), ["mine.atlassian.net"]);
